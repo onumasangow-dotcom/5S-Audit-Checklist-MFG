@@ -1,0 +1,60 @@
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('drawerBackdrop').classList.remove('open');
+}
+
+// ---------- controls ----------
+document.getElementById('btnSave').addEventListener('click', saveReport);
+document.getElementById('btnHistory').addEventListener('click', openDrawer);
+document.getElementById('drawerClose').addEventListener('click', closeDrawer);
+document.getElementById('drawerBackdrop').addEventListener('click', closeDrawer);
+document.getElementById('btnExportExcel').addEventListener('click', exportExcel);
+document.getElementById('btnExpandAll').addEventListener('click', (e)=>{
+  const allOpen = ZONES.every(z=>openZones[z.id]);
+  ZONES.forEach(z=> openZones[z.id] = !allOpen);
+  e.target.textContent = allOpen ? 'เปิดทุกโซน' : 'ย่อทุกโซน';
+  renderZones();
+});
+document.getElementById('btnReset').addEventListener('click', async ()=>{
+  if(!confirm('ล้างคะแนนทั้งหมดในแบบฟอร์มนี้หรือไม่? (ประวัติที่บันทึกไว้จะไม่ถูกลบ)')) return;
+  resetFormScores();
+  renderZones();
+  renderDashboard();
+  await clearDraft();
+  showToast('ล้างคะแนนทั้งหมดแล้ว');
+});
+
+document.getElementById('inspectorName').addEventListener('input', scheduleDraftSave);
+document.getElementById('inspectorName').addEventListener('blur', handleInspectorChange);
+document.getElementById('inspectDate').addEventListener('change', handleDateChange);
+
+document.getElementById('inspectDate').value = new Date().toISOString().slice(0,10);
+lastInspectDate = document.getElementById('inspectDate').value;
+lastInspectorName = document.getElementById('inspectorName').value.trim();
+
+// ---------- ประวัติ: ปุ่มกลับ / แท็บ / ยกเลิกโหมดแก้ไข / เลือกเดือน ----------
+document.getElementById('histBack').addEventListener('click', renderHistoryDateList);
+document.getElementById('tabHistory').addEventListener('click', ()=>switchHistoryTab('history'));
+document.getElementById('tabMonthly').addEventListener('click', ()=>switchHistoryTab('monthly'));
+document.getElementById('btnCancelEdit').addEventListener('click', ()=>{
+  setEditingReport(null);
+  showToast('ยกเลิกโหมดแก้ไขแล้ว การบันทึกครั้งถัดไปจะเป็นรายงานใหม่');
+});
+document.getElementById('monthPicker').addEventListener('change', renderMonthlySummary);
+document.getElementById('monthPicker').value = new Date().toISOString().slice(0,7);
+
+// เมื่อกลับมามีสัญญาณอินเทอร์เน็ต ให้พยายามซิงค์รายงานที่ค้างอยู่ในเครื่องขึ้น Google Sheets อัตโนมัติ
+window.addEventListener('online', syncPendingReports);
+
+renderLegend();
+
+// ก่อนแสดงฟอร์ม: เช็คก่อนว่ามีร่างที่กรอกค้างไว้ของวันนี้ (ตามค่าวันที่เริ่มต้น) หรือไม่ ถ้ามีให้โหลดกลับเข้าฟอร์มก่อนค่อย render
+(async function init(){
+  await purgeExpiredDrafts(); // เก็บกวาดร่างเก่าที่ค้างไว้เกิน 1 วันทิ้งไปก่อน ไม่ให้ข้อมูลเก่าค้างอยู่ในเครื่อง
+  await restoreDraftForDate(lastInspectDate, lastInspectorName); // ตอนนี้ชื่อยังว่าง จะโหลดได้ก็ต่อเมื่อเคยกรอกค้างไว้แบบไม่ระบุชื่อ
+  renderZones();
+  renderDashboard();
+  syncPendingReports();
+})();
+
+})();
+</script>
